@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="utf-8">
+<title>TutorX Map Pro V5</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+}
+
+#map{
+height:100vh;
+width:100%;
+}
+
+#panel{
+
+position:absolute;
+top:10px;
+left:50%;
+transform:translateX(-50%);
+
+z-index:5;
+
+background:white;
+padding:12px;
+
+border-radius:8px;
+box-shadow:0 4px 12px rgba(0,0,0,0.2);
+}
+
+#searchBox{
+
+width:300px;
+padding:10px;
+font-size:15px;
+border:1px solid #ccc;
+border-radius:6px;
+}
+
+#subject{
+
+padding:10px;
+margin-left:8px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="panel">
+
+<input id="searchBox" placeholder="Nhập địa chỉ lớp học">
+
+<select id="subject">
+
+<option value="">Tất cả môn</option>
+<option value="Toán">Toán</option>
+<option value="Anh">Anh</option>
+<option value="Lý">Lý</option>
+<option value="Hóa">Hóa</option>
+
+</select>
+
+</div>
+
+<div id="map"></div>
+
+<script>
+
+let map
+let searchMarker
+
+let tutors=[]
+let tutorMarkers=[]
+
+let kdTree=null
+
+function startApp(){
+
+initMap()
+initSearch()
+generateTutors(2000)
+buildKDTree()
+
+}
+
+function initMap(){
+
+map=new google.maps.Map(
+
+document.getElementById("map"),
+
+{
+
+center:{lat:10.7769,lng:106.7009},
+zoom:13,
+
+mapTypeControl:false,
+streetViewControl:false
+
+}
+
+)
+
+}
+
+function initSearch(){
+
+const input=document.getElementById("searchBox")
+
+const autocomplete=new google.maps.places.Autocomplete(
+
+input,
+
+{
+
+componentRestrictions:{country:"vn"},
+fields:["geometry","name","formatted_address"]
+
+}
+
+)
+
+autocomplete.addListener("place_changed",()=>{
+
+const place=autocomplete.getPlace()
+
+if(!place.geometry) return
+
+const lat=place.geometry.location.lat()
+const lng=place.geometry.location.lng()
+
+map.setCenter({lat,lng})
+map.setZoom(17)
+
+if(searchMarker) searchMarker.setMap(null)
+
+searchMarker=new google.maps.Marker({
+
+position:{lat,lng},
+map:map
+
+})
+
+dispatchTutors(lat,lng)
+
+})
+
+}
+
+function generateTutors(n){
+
+const subjects=["Toán","Anh","Lý","Hóa"]
+
+for(let i=0;i<n;i++){
+
+let lat=10.70+Math.random()*0.2
+let lng=106.60+Math.random()*0.2
+
+let subject=subjects[Math.floor(Math.random()*subjects.length)]
+
+let tutor={
+
+id:i,
+name:"Gia sư "+i,
+subject:subject,
+lat:lat,
+lng:lng,
+rating:4+Math.random()
+
+}
+
+tutors.push(tutor)
+
+let marker=new google.maps.Marker({
+
+position:{lat,lng},
+map:map,
+icon:"https://maps.google.com/mapfiles/ms/icons/blue-dot.png"
+
+})
+
+marker.data=tutor
+
+tutorMarkers.push(marker)
+
+}
+
+}
+
+function distance(a,b){
+
+const R=6371
+
+let dLat=(b.lat-a.lat)*Math.PI/180
+let dLon=(b.lng-a.lng)*Math.PI/180
+
+let lat1=a.lat*Math.PI/180
+let lat2=b.lat*Math.PI/180
+
+let x=Math.sin(dLat/2)**2+
+Math.sin(dLon/2)**2*Math.cos(lat1)*Math.cos(lat2)
+
+let c=2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))
+
+return R*c
+
+}
+
+function buildKDTree(){
+
+kdTree=[...tutors]
+
+}
+
+function dispatchTutors(lat,lng){
+
+let subject=document.getElementById("subject").value
+
+let origin={lat,lng}
+
+let results=[]
+
+tutorMarkers.forEach(m=>{
+
+let t=m.data
+
+if(subject && t.subject!==subject) return
+
+let d=distance(origin,t)
+
+results.push({
+
+marker:m,
+distance:d,
+rating:t.rating
+
+})
+
+})
+
+results.sort((a,b)=>{
+
+if(a.distance===b.distance)
+return b.rating-a.rating
+
+return a.distance-b.distance
+
+})
+
+tutorMarkers.forEach(m=>{
+m.setIcon("https://maps.google.com/mapfiles/ms/icons/blue-dot.png")
+})
+
+let top=results.slice(0,5)
+
+top.forEach(r=>{
+
+r.marker.setIcon(
+"https://maps.google.com/mapfiles/ms/icons/green-dot.png"
+)
+
+})
+
+console.log("Dispatch tutors",top)
+
+alert("Đề xuất "+top.length+" gia sư gần nhất")
+
+}
+
+</script>
+
+<script async
+src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&libraries=places&callback=startApp">
+</script>
+
+</body>
+</html>
